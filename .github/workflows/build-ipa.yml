@@ -1,0 +1,63 @@
+name: Build unsigned IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Generate app icon
+        run: python3 scripts/make_icon.py
+
+      - name: Build (no code signing)
+        run: |
+          xcodebuild \
+            -project QingKam.xcodeproj \
+            -scheme QingKam \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination "generic/platform=iOS" \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Package unsigned IPA
+        run: |
+          APP_PATH="build/Build/Products/Release-iphoneos/QingKam.app"
+          test -d "$APP_PATH"
+          mkdir -p Payload
+          cp -R "$APP_PATH" Payload/
+          zip -qry QingKam-unsigned.ipa Payload
+          ls -lh QingKam-unsigned.ipa
+          shasum -a 256 QingKam-unsigned.ipa
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: QingKam-unsigned-ipa
+          path: QingKam-unsigned.ipa
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="v1.0"
+          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then TAG="${GITHUB_REF_NAME}"; fi
+          gh release create "${TAG}" QingKam-unsigned.ipa \
+            --title "青Kam ${TAG}" \
+            --notes "未签名 IPA：在 iPhone 上用 LCSign 以你自己的证书签名后安装，或用 AltStore / SideStore 签名安装。" \
+            || gh release upload "${TAG}" QingKam-unsigned.ipa --clobber
