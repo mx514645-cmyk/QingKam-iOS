@@ -30,7 +30,7 @@
 
 免费 Apple ID 签名有效期 7 天，过期后连 Mac 重新运行一次就行；有付费开发者账号则是一年。
 
-没有 Mac 的话，走云编译：工程里带了 GitHub Actions 工作流（`.github/workflows/build-ipa.yml`），推到 GitHub 仓库后打一个 `v1.0` 标签，GitHub 的 macOS 机器会自动编出未签名 `QingKam-unsigned.ipa` 并发到 Release。然后在 iPhone 上用 Getipa 打开这个仓库，一键转入 LCSign，用自己的证书签名安装；也可以下载 IPA 后用 AltStore / SideStore 签名安装。
+没有 Mac 的话，走云编译：工程里带了 GitHub Actions 工作流（`.github/workflows/build-ipa.yml`），推到 GitHub 仓库的 main 分支（或打一个 `v1.0` 标签），GitHub 的 macOS 机器会自动编出未签名 `QingKam-unsigned.ipa` 并发到 Release v1.0。然后在 iPhone 上用 Getipa 打开这个仓库，一键转入 LCSign，用自己的证书签名安装；也可以下载 IPA 后用 AltStore / SideStore 签名安装。
 
 ## 系统要求
 
