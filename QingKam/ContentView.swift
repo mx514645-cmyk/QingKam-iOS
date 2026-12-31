@@ -15,12 +15,19 @@ struct ContentView: View {
             if camera.permissionDenied {
                 permissionView
             } else {
+                previewArea
+                    .ignoresSafeArea()
+
                 VStack(spacing: 0) {
                     topBar
-                    previewArea
-                    filterStrip
-                    controlRow
-                    shutterRow
+                        .background(Color.black.opacity(0.45))
+                    Spacer()
+                    VStack(spacing: 0) {
+                        filterStrip
+                        controlRow
+                        shutterRow
+                    }
+                    .background(Color.black.opacity(0.55))
                 }
             }
 
@@ -164,6 +171,8 @@ struct ContentView: View {
                     } label: {
                         Text(lens.label)
                             .font(.footnote.weight(.semibold))
+                            .lineLimit(1)
+                            .fixedSize()
                             .foregroundColor(camera.currentLens == lens ? .orange : .white)
                             .padding(.horizontal, 10)
                             .padding(.vertical, 6)
