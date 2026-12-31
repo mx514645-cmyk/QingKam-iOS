@@ -6,6 +6,7 @@ struct ContentView: View {
     @State private var mode: FrameMode = .xpan
     @State private var filter: FilmFilter = .hsNatural
     @State private var addFrame = true
+    @State private var showGrid = true
     @State private var exposure: Double = 0
 
     var body: some View {
@@ -112,6 +113,20 @@ struct ContentView: View {
                 }
                 .fill(Color.black.opacity(0.62), style: FillStyle(eoFill: true))
 
+                if showGrid {
+                    Path { path in
+                        for i in 1...2 {
+                            let x = frame.minX + frame.width * CGFloat(i) / 3
+                            path.move(to: CGPoint(x: x, y: frame.minY))
+                            path.addLine(to: CGPoint(x: x, y: frame.maxY))
+                            let y = frame.minY + frame.height * CGFloat(i) / 3
+                            path.move(to: CGPoint(x: frame.minX, y: y))
+                            path.addLine(to: CGPoint(x: frame.maxX, y: y))
+                        }
+                    }
+                    .stroke(Color.white.opacity(0.35), style: StrokeStyle(lineWidth: 1, dash: [6, 6]))
+                }
+
                 Rectangle()
                     .stroke(Color.white.opacity(0.9), lineWidth: 1.5)
                     .frame(width: frame.width, height: frame.height)
@@ -191,6 +206,20 @@ struct ContentView: View {
                     .onChange(of: exposure) { value in
                         camera.setExposureBias(Float(value))
                     }
+            }
+
+            Button {
+                showGrid.toggle()
+            } label: {
+                Text("构图")
+                    .font(.footnote.weight(.semibold))
+                    .lineLimit(1)
+                    .fixedSize()
+                    .foregroundColor(showGrid ? .black : .white)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(showGrid ? Color.orange : Color.white.opacity(0.14))
+                    .clipShape(Capsule())
             }
 
             Button {

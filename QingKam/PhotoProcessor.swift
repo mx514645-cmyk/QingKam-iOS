@@ -57,6 +57,15 @@ enum FilmFilter: String, CaseIterable, Identifiable {
     case mono
     case golden
     case tealOrange
+    case fxN
+    case classicNegative
+    case ccd
+    case japanese
+    case cream
+    case seaSalt
+    case amber
+    case night
+    case vintage
 
     var id: String { rawValue }
 
@@ -68,6 +77,15 @@ enum FilmFilter: String, CaseIterable, Identifiable {
         case .mono: return "黑白"
         case .golden: return "黄金时刻"
         case .tealOrange: return "青橙电影"
+        case .fxN: return "FX-N 暖阳"
+        case .classicNegative: return "经典负片"
+        case .ccd: return "CCD"
+        case .japanese: return "日杂"
+        case .cream: return "奶油"
+        case .seaSalt: return "海盐"
+        case .amber: return "琥珀"
+        case .night: return "夜色800T"
+        case .vintage: return "复古"
         }
     }
 
@@ -80,6 +98,15 @@ enum FilmFilter: String, CaseIterable, Identifiable {
         case .mono: return 0.0
         case .golden: return 1.18
         case .tealOrange: return 1.22
+        case .fxN: return 1.12
+        case .classicNegative: return 0.88
+        case .ccd: return 1.15
+        case .japanese: return 0.85
+        case .cream: return 0.9
+        case .seaSalt: return 1.05
+        case .amber: return 1.1
+        case .night: return 1.08
+        case .vintage: return 0.82
         }
     }
 
@@ -91,6 +118,15 @@ enum FilmFilter: String, CaseIterable, Identifiable {
         case .mono: return 1.08
         case .golden: return 1.06
         case .tealOrange: return 1.12
+        case .fxN: return 1.05
+        case .classicNegative: return 1.1
+        case .ccd: return 1.08
+        case .japanese: return 0.92
+        case .cream: return 0.94
+        case .seaSalt: return 1.0
+        case .amber: return 1.04
+        case .night: return 1.1
+        case .vintage: return 0.98
         }
     }
 
@@ -98,6 +134,9 @@ enum FilmFilter: String, CaseIterable, Identifiable {
         switch self {
         case .portra: return 0.02
         case .golden: return 0.03
+        case .japanese: return 0.05
+        case .cream: return 0.04
+        case .night: return -0.02
         default: return 0.0
         }
     }
@@ -179,10 +218,56 @@ enum PhotoProcessor {
             run("CIHueAdjust", ["inputAngle": -0.06])
             run("CIColorControls", ["inputSaturation": 1.22, "inputContrast": 1.12, "inputBrightness": 0.0])
             run("CIVibrance", ["inputAmount": 0.12])
+        case .fxN:
+            run("CITemperatureAndTint", ["inputNeutral": CIVector(x: 5800, y: 0), "inputTargetNeutral": CIVector(x: 6500, y: 0)])
+            run("CIColorControls", ["inputSaturation": 1.12, "inputContrast": 1.05, "inputBrightness": 0.01])
+            run("CIVibrance", ["inputAmount": 0.1])
+        case .classicNegative:
+            run("CISepiaTone", ["inputIntensity": 0.12])
+            run("CIColorControls", ["inputSaturation": 0.88, "inputContrast": 1.1, "inputBrightness": -0.01])
+            addGrain(to: &ciImage, amount: 0.05)
+        case .ccd:
+            run("CIColorControls", ["inputSaturation": 1.15, "inputContrast": 1.08, "inputBrightness": 0.03])
+            run("CISharpenLuminance", ["inputSharpness": 0.6])
+            addGrain(to: &ciImage, amount: 0.03)
+        case .japanese:
+            run("CIColorControls", ["inputSaturation": 0.85, "inputContrast": 0.92, "inputBrightness": 0.05])
+            run("CIVibrance", ["inputAmount": -0.05])
+        case .cream:
+            run("CISepiaTone", ["inputIntensity": 0.1])
+            run("CIColorControls", ["inputSaturation": 0.9, "inputContrast": 0.94, "inputBrightness": 0.04])
+        case .seaSalt:
+            run("CITemperatureAndTint", ["inputNeutral": CIVector(x: 6500, y: 0), "inputTargetNeutral": CIVector(x: 5800, y: 0)])
+            run("CIColorControls", ["inputSaturation": 1.05, "inputContrast": 1.0, "inputBrightness": 0.02])
+        case .amber:
+            run("CISepiaTone", ["inputIntensity": 0.28])
+            run("CIColorControls", ["inputSaturation": 1.1, "inputContrast": 1.04, "inputBrightness": 0.0])
+            addGrain(to: &ciImage, amount: 0.04)
+        case .night:
+            run("CITemperatureAndTint", ["inputNeutral": CIVector(x: 6500, y: 0), "inputTargetNeutral": CIVector(x: 5200, y: 0)])
+            run("CIColorControls", ["inputSaturation": 1.08, "inputContrast": 1.1, "inputBrightness": -0.02])
+            addGrain(to: &ciImage, amount: 0.06)
+        case .vintage:
+            run("CIPhotoEffectTransfer", [:])
+            run("CIColorControls", ["inputSaturation": 0.82, "inputContrast": 0.98, "inputBrightness": 0.02])
+            addGrain(to: &ciImage, amount: 0.05)
         }
 
         guard let output = ciContext.createCGImage(ciImage, from: ciImage.extent) else { return image }
         return UIImage(cgImage: output, scale: 1, orientation: .up)
+    }
+
+    /// Blend monochrome noise over the image for a film grain feel.
+    private static func addGrain(to ciImage: inout CIImage, amount: Double) {
+        guard let noise = CIFilter(name: "CIRandomGenerator")?.outputImage?
+            .cropped(to: ciImage.extent) else { return }
+        let mono = noise.applyingFilter("CIColorControls", parameters: [
+            "inputSaturation": 0.0, "inputContrast": 1.0, "inputBrightness": 0.0
+        ])
+        let faded = mono.applyingFilter("CIColorMatrix", parameters: [
+            "inputAVector": CIVector(x: 0, y: 0, z: 0, w: amount)
+        ])
+        ciImage = faded.composited(over: ciImage)
     }
 
     /// Black film-style border with a caption strip at the bottom.
