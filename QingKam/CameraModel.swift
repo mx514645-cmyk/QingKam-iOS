@@ -43,7 +43,10 @@ final class CameraModel: NSObject, ObservableObject {
 
     private var pendingMode: FrameMode = .xpan
     private var pendingFilter: FilmFilter = .original
-    private var pendingFrame = true
+    private var pendingFrameStyle: FrameStyle = .black
+    private var pendingDateStamp = true
+    private var pendingGrain: Double = 0.3
+    private var pendingContrast: Double = 0
 
     func configureAndStart() {
         switch AVCaptureDevice.authorizationStatus(for: .video) {
@@ -156,12 +159,15 @@ final class CameraModel: NSObject, ObservableObject {
         }
     }
 
-    func capture(mode: FrameMode, filter: FilmFilter, addFrame: Bool) {
+    func capture(mode: FrameMode, filter: FilmFilter, frameStyle: FrameStyle, dateStamp: Bool, grain: Double, contrast: Double) {
         guard !isCapturing else { return }
         isCapturing = true
         pendingMode = mode
         pendingFilter = filter
-        pendingFrame = addFrame
+        pendingFrameStyle = frameStyle
+        pendingDateStamp = dateStamp
+        pendingGrain = grain
+        pendingContrast = contrast
 
         queue.async { [weak self] in
             guard let self else { return }
@@ -212,7 +218,10 @@ extension CameraModel: AVCapturePhotoCaptureDelegate {
         let processed = PhotoProcessor.process(image,
                                                mode: pendingMode,
                                                filter: pendingFilter,
-                                               addFrame: pendingFrame)
+                                               frameStyle: pendingFrameStyle,
+                                               dateStamp: pendingDateStamp,
+                                               grain: pendingGrain,
+                                               contrast: pendingContrast)
         DispatchQueue.main.async { [weak self] in
             self?.lastPhoto = processed
         }

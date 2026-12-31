@@ -142,20 +142,132 @@ enum FilmFilter: String, CaseIterable, Identifiable {
     }
 }
 
+enum FrameStyle: String, CaseIterable, Identifiable {
+    case none, black, sprocket
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .none: return "无框"
+        case .black: return "黑边"
+        case .sprocket: return "齿孔"
+        }
+    }
+    var next: FrameStyle {
+        switch self {
+        case .none: return .black
+        case .black: return .sprocket
+        case .sprocket: return .none
+        }
+    }
+}
+
 enum PhotoProcessor {
     private static let ciContext = CIContext()
 
     static func process(_ image: UIImage,
                           mode: FrameMode,
                           filter: FilmFilter,
-                          addFrame: Bool) -> UIImage {
+                          frameStyle: FrameStyle,
+                          dateStamp: Bool,
+                          grain: Double,
+                          contrast: Double) -> UIImage {
         var result = normalized(image)
         result = centerCrop(result, ratio: mode.cropRatio(for: result.size))
         result = apply(filter, to: result)
-        if addFrame {
-            result = addBorder(to: result, caption: "\(mode.title) · 青Kam")
+        result = adjust(result, grain: grain, contrast: contrast)
+        if dateStamp {
+            result = addDateStamp(to: result)
+        }
+        switch frameStyle {
+        case .none:
+            break
+        case .black:
+            result = addBorder(to: result, caption: "\(mode.title) · 青Kam · \(filter.title)")
+        case .sprocket:
+            result = addSprocketBorder(to: result, caption: "\(mode.title) · 青Kam · \(filter.title)")
         }
         return result
+    }
+
+    /// User grain / contrast fine-tune on top of the film look.
+    private static func adjust(_ image: UIImage, grain: Double, contrast: Double) -> UIImage {
+        if grain <= 0.01 && abs(contrast) < 0.01 { return image }
+        guard let cgImage = image.cgImage else { return image }
+        var ciImage = CIImage(cgImage: cgImage)
+        if abs(contrast) >= 0.01 {
+            ciImage = ciImage.applyingFilter("CIColorControls", parameters: [
+                "inputSaturation": 1.0, "inputContrast": 1.0 + contrast, "inputBrightness": 0.0
+            ])
+        }
+        if grain > 0.01 {
+            addGrain(to: &ciImage, amount: grain * 0.12)
+        }
+        guard let output = ciContext.createCGImage(ciImage, from: ciImage.extent) else { return image }
+        return UIImage(cgImage: output, scale: 1, orientation: .up)
+    }
+
+    /// Orange date stamp in the bottom-right corner, like a film compact.
+    private static func addDateStamp(to image: UIImage) -> UIImage {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let renderer = UIGraphicsImageRenderer(size: image.size, format: format)
+        return renderer.image { _ in
+            image.draw(at: .zero)
+            let formatter = DateFormatter()
+            formatter.dateFormat = "'\''yy MM dd"
+            let text = formatter.string(from: Date()) as NSString
+            let fontSize = max(28, image.size.width * 0.032)
+            let attributes: [NSAttributedString.Key: Any] = [
+                .font: UIFont.monospacedDigitSystemFont(ofSize: fontSize, weight: .bold),
+                .foregroundColor: UIColor(red: 1.0, green: 0.55, blue: 0.15, alpha: 0.95)
+            ]
+            let textSize = text.size(withAttributes: attributes)
+            let margin = image.size.width * 0.03
+            text.draw(at: CGPoint(x: image.size.width - textSize.width - margin,
+                                  y: image.size.height - textSize.height - margin),
+                      withAttributes: attributes)
+        }
+    }
+
+    /// 35mm film border with sprocket holes top and bottom.
+    private static func addSprocketBorder(to image: UIImage, caption: String) -> UIImage {
+        let strip = image.size.width * 0.075
+        let canvasSize = CGSize(width: image.size.width,
+                                height: image.size.height + strip * 2)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let renderer = UIGraphicsImageRenderer(size: canvasSize, format: format)
+        return renderer.image { context in
+            UIColor.black.setFill()
+            context.fill(CGRect(origin: .zero, size: canvasSize))
+            image.draw(at: CGPoint(x: 0, y: strip))
+
+            let holeW = image.size.width * 0.045
+            let holeH = strip * 0.52
+            let gap = image.size.width * 0.028
+            UIColor(white: 0.92, alpha: 1).setFill()
+            var x = gap
+            while x + holeW < canvasSize.width - gap / 2 {
+                for y in [(strip - holeH) / 2, strip + image.size.height + (strip - holeH) / 2] {
+                    let rect = CGRect(x: x, y: y, width: holeW, height: holeH)
+                    UIBezierPath(roundedRect: rect, cornerRadius: holeH * 0.28).fill()
+                }
+                x += holeW + gap
+            }
+
+            let text = caption as NSString
+            let fontSize = max(22, image.size.width * 0.024)
+            let attributes: [NSAttributedString.Key: Any] = [
+                .font: UIFont.systemFont(ofSize: fontSize, weight: .medium),
+                .foregroundColor: UIColor(red: 1.0, green: 0.62, blue: 0.2, alpha: 0.9)
+            ]
+            let textSize = text.size(withAttributes: attributes)
+            if textSize.height < strip * 0.9 {
+                text.draw(at: CGPoint(x: (canvasSize.width - textSize.width) / 2,
+                                      y: strip + image.size.height + (strip - textSize.height) / 2),
+                          withAttributes: attributes)
+            }
+        }
     }
 
     /// Redraw so orientation is baked into the pixels (.up).

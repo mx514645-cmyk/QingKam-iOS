@@ -5,7 +5,10 @@ struct ContentView: View {
     @StateObject private var camera = CameraModel()
     @State private var mode: FrameMode = .xpan
     @State private var filter: FilmFilter = .hsNatural
-    @State private var addFrame = true
+    @State private var frameStyle: FrameStyle = .sprocket
+    @State private var dateStamp = true
+    @State private var grain: Double = 0.3
+    @State private var contrast: Double = 0
     @State private var showGrid = true
     @State private var exposure: Double = 0
 
@@ -26,6 +29,7 @@ struct ContentView: View {
                     VStack(spacing: 0) {
                         filterStrip
                         controlRow
+                        tuneRow
                         shutterRow
                     }
                     .background(Color.black.opacity(0.55))
@@ -223,19 +227,58 @@ struct ContentView: View {
             }
 
             Button {
-                addFrame.toggle()
+                frameStyle = frameStyle.next
             } label: {
-                Text("相框")
+                Text(frameStyle.title)
                     .font(.footnote.weight(.semibold))
-                    .foregroundColor(addFrame ? .black : .white)
+                    .lineLimit(1)
+                    .fixedSize()
+                    .foregroundColor(frameStyle == .none ? .white : .black)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 6)
-                    .background(addFrame ? Color.orange : Color.white.opacity(0.14))
+                    .background(frameStyle == .none ? Color.white.opacity(0.14) : Color.orange)
+                    .clipShape(Capsule())
+            }
+
+            Button {
+                dateStamp.toggle()
+            } label: {
+                Text("日期")
+                    .font(.footnote.weight(.semibold))
+                    .lineLimit(1)
+                    .fixedSize()
+                    .foregroundColor(dateStamp ? .black : .white)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(dateStamp ? Color.orange : Color.white.opacity(0.14))
                     .clipShape(Capsule())
             }
         }
         .padding(.horizontal, 16)
         .padding(.bottom, 6)
+    }
+
+    // MARK: - Grain / contrast fine-tune
+
+    private var tuneRow: some View {
+        HStack(spacing: 14) {
+            HStack(spacing: 6) {
+                Text("颗粒")
+                    .font(.footnote)
+                    .foregroundColor(.white.opacity(0.8))
+                Slider(value: $grain, in: 0...1, step: 0.05)
+                    .tint(.orange)
+            }
+            HStack(spacing: 6) {
+                Text("对比")
+                    .font(.footnote)
+                    .foregroundColor(.white.opacity(0.8))
+                Slider(value: $contrast, in: -0.3...0.3, step: 0.02)
+                    .tint(.orange)
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.bottom, 4)
     }
 
     // MARK: - Shutter row
@@ -265,7 +308,7 @@ struct ContentView: View {
 
             Button {
                 UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-                camera.capture(mode: mode, filter: filter, addFrame: addFrame)
+                camera.capture(mode: mode, filter: filter, frameStyle: frameStyle, dateStamp: dateStamp, grain: grain, contrast: contrast)
             } label: {
                 ZStack {
                     Circle()
