@@ -42,3 +42,5 @@
 这个工程没有在真机上编译验证过（制作环境没有 Xcode）。如果 Xcode 报错，把报错截图发给青清，直接帮你改。
 
 <!-- v1.3 cloud build retrigger 2027-01-01: previous run cancelled waiting for macOS runner -->
+
+<!-- v1.3 cloud build retrigger 2027-01-01 10:33 CST: run 53058161573 cancelled waiting for macOS runner -->
